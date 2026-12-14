@@ -24,6 +24,7 @@ use Controllers\DashboardController;
 use Controllers\StatisticController;
 use Controllers\TeacherCourseController;
 use Controllers\UploadController;
+use Controllers\OnlineClassController;
 
 
 
@@ -119,3 +120,19 @@ Router::patch(
 Router::get('/api/admin/schedule', [ScheduleController::class, 'admin'], $admin);
 Router::get('/api/teacher/students', [TeacherPanelController::class, 'students'], $teacherAccess);
 Router::get('/api/admin/dashboard', [DashboardController::class, 'show'], $admin);
+
+// Online classes (teacher panel)
+Router::get('/api/teacher/online-classes', [OnlineClassController::class, 'teacherIndex'], $teacherAccess);
+Router::post('/api/teacher/online-classes/apply-link', [OnlineClassController::class, 'applyLink'], $teacherAccess);
+Router::post('/api/teacher/online-classes/disable-all', [OnlineClassController::class, 'disableAll'], $teacherAccess);
+Router::put('/api/teacher/online-classes/{classId}', [OnlineClassController::class, 'teacherUpdate'], $teacherAccess);
+Router::patch('/api/teacher/online-classes/{classId}/status', [OnlineClassController::class, 'teacherStatus'], $teacherAccess);
+
+// Online classes (student panel)
+Router::get('/api/student/online-classes', [OnlineClassController::class, 'studentIndex'], $studentAccess);
+
+// Online classes (admin panel)
+Router::get('/api/admin/online-classes', [OnlineClassController::class, 'adminIndex'], $admin);
+Router::put('/api/admin/online-classes/{classId}', [OnlineClassController::class, 'adminUpdate'], $admin);
+Router::patch('/api/admin/online-classes/{classId}/status', [OnlineClassController::class, 'adminStatus'], $admin);
+Router::post('/api/admin/online-classes/teachers/{teacherId}/disable-all', [OnlineClassController::class, 'adminDisableTeacher'], $admin);
