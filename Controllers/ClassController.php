@@ -14,6 +14,7 @@ use Helpers\Pagination;
 use Helpers\Validator;
 use Models\Classroom;
 use Models\ClassLocation;
+use Models\ClassSession;
 use Models\User;
 use PDOException;
 use Throwable;
@@ -39,6 +40,7 @@ final class ClassController
             $classId = Classroom::insert($input);
             Classroom::replaceStudents($classId, $input['student_ids']);
             Classroom::replaceTimes($classId, $input['times']);
+            ClassSession::sync($classId, $input['sessions']);
         });
 
         Response::success(Classroom::details($classId), 'کلاس با موفقیت ثبت شد', 201);
@@ -96,6 +98,7 @@ final class ClassController
             Classroom::update($classId, $input);
             Classroom::replaceStudents($classId, $input['student_ids']);
             Classroom::replaceTimes($classId, $input['times']);
+            ClassSession::sync($classId, $input['sessions']);
         });
 
         Response::success(Classroom::details($classId), 'کلاس با موفقیت ویرایش شد');
@@ -129,6 +132,14 @@ final class ClassController
         $details = Classroom::details($classId) ?? throw new HttpException('کلاس یافت نشد', 404);
 
         Response::success($details, 'جزئیات کلاس');
+    }
+
+    public static function sessions(Request $request, string $id): void
+    {
+        $classId = Validator::id($id);
+        self::findOrFail($classId);
+
+        Response::success(ClassSession::forClass($classId), 'جلسات کلاس');
     }
 
         public static function destroy(Request $request, string $id): void

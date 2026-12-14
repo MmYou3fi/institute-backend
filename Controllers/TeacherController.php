@@ -10,6 +10,7 @@ use Core\Request;
 use Core\Response;
 use Helpers\Pagination;
 use Helpers\Schedule;
+use Helpers\Normalizer;
 use Helpers\Upload;
 use Helpers\Validator;
 use Models\User;
@@ -24,6 +25,23 @@ final class TeacherController
     private const ROLE = 'teacher';
 
     private const SEARCH_COLUMNS = ['fullname', 'national_code', 'skill'];
+
+    private static function normalizedInput(array $body): array
+    {
+        foreach (['fullname', 'skill'] as $field) {
+            if (isset($body[$field]) && is_string($body[$field])) {
+                $body[$field] = Normalizer::text($body[$field]);
+            }
+        }
+        if (isset($body['national_code']) && is_string($body['national_code'])) {
+            $body['national_code'] = Normalizer::nationalCode($body['national_code']);
+        }
+        if (isset($body['phone']) && is_string($body['phone'])) {
+            $body['phone'] = Normalizer::mobile($body['phone']);
+        }
+
+        return $body;
+    }
 
     public static function index(Request $request): void
     {
@@ -44,7 +62,7 @@ final class TeacherController
 
         public static function store(Request $request): void
     {
-        $data = Validator::validate($request->body(), Rules::TEACHER_STORE);
+        $data = Validator::validate(self::normalizedInput($request->body()), Rules::TEACHER_STORE);
 
         $nationalCode = (string) $data['national_code'];
 
@@ -58,6 +76,7 @@ final class TeacherController
                 'national_code' => $nationalCode,
                 'fullname' => $data['fullname'],
                 'skill' => $data['skill'],
+                'phone' => $data['phone'] ?? null,
                 'img_url' => $path,
             ]);
         } catch (Throwable $exception) {
@@ -75,20 +94,33 @@ final class TeacherController
         $teacherId = Validator::id($id);
         $teacher = self::findOrFail($teacherId);
 
-        $data = Validator::validate($request->body(), [
+        $data = Validator::validate(self::normalizedInput($request->body()), [
             'fullname' => ['required', 'max:100'],
+            'national_code' => ['national_code'],
             'skill' => ['required', 'max:100'],
+            'phone' => ['mobile'],
         ]);
+
+        $fields = [
+            'fullname' => $data['fullname'],
+            'skill' => $data['skill'],
+            'phone' => $data['phone'] ?? $teacher['phone'],
+        ];
+        $nationalCode = $data['national_code'] ?? null;
+        if (is_string($nationalCode) && $nationalCode !== '') {
+            Account::assertAvailableForUpdate($nationalCode, $teacherId);
+            $fields['national_code'] = $nationalCode;
+            if (($teacher['username'] ?? '') === '' || ($teacher['username'] ?? '') === ($teacher['national_code'] ?? '')) {
+                $fields['username'] = $nationalCode;
+            }
+        }
 
         $file = $request->file('image');
         $newPath = Upload::hasFile($file) ? Upload::image($file, 'users') : null;
+        $fields['img_url'] = $newPath ?? $teacher['img_url'];
 
         try {
-            User::update($teacherId, self::ROLE, [
-                'fullname' => $data['fullname'],
-                'skill' => $data['skill'],
-                'img_url' => $newPath ?? $teacher['img_url'],
-            ]);
+            User::update($teacherId, self::ROLE, $fields);
         } catch (Throwable $exception) {
             Upload::delete($newPath);
 
@@ -158,7 +190,7 @@ final class TeacherController
     {
         $teacherId = Validator::id($id);
         $teacher = self::findOrFail($teacherId);
-        $date = Schedule::dateFilter($request);
+        $date = Schedule::optionalDateFilter($request);
 
         Response::success([
             'teacher' => $teacher,

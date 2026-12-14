@@ -6,6 +6,7 @@ namespace Core;
 
 use JsonException;
 
+
 final class Request
 {
     public ?array $user = null;
@@ -46,6 +47,18 @@ final class Request
             ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
             ?? '';
 
+        if ($header === '' && function_exists('apache_request_headers')) {
+            $headers = apache_request_headers();
+            if (is_array($headers)) {
+                foreach ($headers as $key => $value) {
+                    if (strcasecmp((string) $key, 'Authorization') === 0) {
+                        $header = (string) $value;
+                        break;
+                    }
+                }
+            }
+        }
+
         if (preg_match('/^Bearer\s+(.+)$/i', $header, $matches) === 1) {
             return $matches[1];
         }
@@ -53,31 +66,29 @@ final class Request
         return null;
     }
 
-        public function body(): array
+    public function body(): array
     {
         if ($this->body !== null) {
             return $this->body;
         }
 
         if ($this->isFormRequest()) {
-            if ($_POST === [] && $_FILES === [] && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) {
-                throw new HttpException('حجم درخواست بیشتر از حد مجاز سرور است', 413);
+            if (
+                $_POST === []
+                && $_FILES === []
+                && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0
+            ) {
+                throw new HttpException(
+                    'حجم درخواست بیشتر از حد مجاز سرور است',
+                    413
+                );
             }
 
             return $this->body = $_POST;
         }
 
-$raw = file_get_contents('php://input');
+        $raw = file_get_contents('php://input');
 
-if ($raw === false || trim($raw) === '') {
-    return $this->body = [];
-}
-
-try {
-    $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
-} catch (JsonException) {
-    throw new HttpException('بدنه‌ی درخواست JSON معتبر نیست', 400);
-}
         if ($raw === false || trim($raw) === '') {
             return $this->body = [];
         }
@@ -85,17 +96,21 @@ try {
         try {
             $decoded = json_decode($raw, true, 512, JSON_THROW_ON_ERROR);
         } catch (JsonException) {
-            throw new HttpException('بدنه‌ی درخواست JSON معتبر نیست', 400);
+            throw new HttpException(
+                'بدنه درخواست JSON معتبر نیست',
+                400
+            );
         }
 
         return $this->body = is_array($decoded) ? $decoded : [];
     }
+
     public function input(string $key, mixed $default = null): mixed
     {
         return $this->body()[$key] ?? $_GET[$key] ?? $default;
     }
 
-        public function file(string $key): ?array
+    public function file(string $key): ?array
     {
         $file = $_FILES[$key] ?? null;
 

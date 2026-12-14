@@ -17,6 +17,19 @@ final class Account
         }
     }
 
+    public static function assertAvailableForUpdate(string $nationalCode, int $exceptUserId): void
+    {
+        $byCode = User::findByNationalCode($nationalCode);
+        if ($byCode !== null && (int) $byCode['user_id'] !== $exceptUserId) {
+            throw self::duplicate();
+        }
+
+        $byUsername = User::findByUsername($nationalCode);
+        if ($byUsername !== null && (int) $byUsername['user_id'] !== $exceptUserId) {
+            throw self::duplicate();
+        }
+    }
+
         public static function register(string $role, array $data, ?int $hashCost = null): int
     {
         $nationalCode = (string) $data['national_code'];

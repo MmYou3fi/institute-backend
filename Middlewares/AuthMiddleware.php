@@ -26,15 +26,15 @@ final class AuthMiddleware
         }
 
         $statement = Database::connection()->prepare(
-            'SELECT user_id, username, fullname, role
+            'SELECT user_id, username, fullname, skill, role
              FROM users
              WHERE user_id = :user_id'
         );
         $statement->execute(['user_id' => (int) $payload['user_id']]);
         $user = $statement->fetch();
 
-        if ($user === false) {
-            throw new HttpException('کاربر یافت نشد', 401);
+        if ($user === false || ($user['role'] ?? null) !== ($payload['role'] ?? null)) {
+            throw new HttpException('احراز هویت نامعتبر است', 401);
         }
 
         $request->user = $user;

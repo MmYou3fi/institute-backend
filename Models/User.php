@@ -12,7 +12,7 @@ final class User
 {
     private const PUBLIC_COLUMNS = 'user_id, username, national_code, fullname, phone, address, skill, img_url, role, created_at, updated_at';
 
-    private const EDITABLE_COLUMNS = ['fullname', 'phone', 'address', 'skill', 'img_url'];
+    private const EDITABLE_COLUMNS = ['username', 'national_code', 'fullname', 'phone', 'address', 'skill', 'img_url'];
 
     public static function find(int $id, string $role): ?array
     {

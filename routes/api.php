@@ -20,6 +20,10 @@ use Controllers\LocationController;
 use Controllers\ClassController;
 use Controllers\ScheduleController;
 use Controllers\TeacherPanelController;
+use Controllers\DashboardController;
+use Controllers\StatisticController;
+use Controllers\TeacherCourseController;
+use Controllers\UploadController;
 
 
 
@@ -39,10 +43,14 @@ Router::post('/api/auth/change-password', [AuthController::class, 'changePasswor
 
 // Public landing page
 Router::get('/api/public/landing', [LandingController::class, 'show']);
+Router::get('/api/public/statistics', [StatisticController::class, 'publicIndex']);
+Router::get('/api/public/sitemap', [LandingController::class, 'sitemap']);
+Router::get('/sitemap.xml', [LandingController::class, 'sitemap']);
 
 $admin = [[AuthMiddleware::class, 'handle'], RoleMiddleware::allow('admin')];
 
 // Landing page management (admin only)
+Router::get('/api/admin/landing', [LandingController::class, 'adminShow'], $admin);
 Router::put('/api/admin/info', [InfoController::class, 'update'], $admin);
 Router::get('/api/admin/slides', [SlideController::class, 'index'], $admin);
 Router::post('/api/admin/slides', [SlideController::class, 'store'], $admin);
@@ -52,6 +60,11 @@ Router::get('/api/admin/contents', [ContentController::class, 'index'], $admin);
 Router::post('/api/admin/contents', [ContentController::class, 'store'], $admin);
 Router::post('/api/admin/contents/{id}', [ContentController::class, 'update'], $admin);
 Router::delete('/api/admin/contents/{id}', [ContentController::class, 'destroy'], $admin);
+// Landing statistics (admin only)
+Router::get('/api/admin/statistics', [StatisticController::class, 'index'], $admin);
+Router::post('/api/admin/statistics', [StatisticController::class, 'store'], $admin);
+Router::put('/api/admin/statistics/{id}', [StatisticController::class, 'update'], $admin);
+Router::delete('/api/admin/statistics/{id}', [StatisticController::class, 'destroy'], $admin);
 // Teacher management (admin only)
 Router::get('/api/admin/teachers', [TeacherController::class, 'index'], $admin);
 Router::post('/api/admin/teachers', [TeacherController::class, 'store'], $admin);
@@ -84,14 +97,25 @@ Router::post('/api/admin/classes', [ClassController::class, 'store'], $admin);
 Router::put('/api/admin/classes/{id}', [ClassController::class, 'update'], $admin);
 Router::get('/api/admin/classes', [ClassController::class, 'index'], $admin);
 Router::get('/api/admin/classes/{id}', [ClassController::class, 'show'], $admin);
+Router::get('/api/admin/classes/{id}/sessions', [ClassController::class, 'sessions'], $admin);
 Router::delete('/api/admin/classes/{id}', [ClassController::class, 'destroy'], $admin);
+Router::post('/api/admin/uploads', [UploadController::class, 'store'], $admin);
 $studentAccess = [[AuthMiddleware::class, 'handle'], RoleMiddleware::allow('student')];
 $teacherAccess = [[AuthMiddleware::class, 'handle'], RoleMiddleware::allow('teacher')];
 
 // Student panel
 Router::get('/api/student/schedule', [ScheduleController::class, 'student'], $studentAccess);
+Router::get('/api/student/courses', [ScheduleController::class, 'courses'], $studentAccess);
 // Teacher panel
 Router::get('/api/teacher/schedule', [ScheduleController::class, 'teacher'], $teacherAccess);
+Router::get('/api/teacher/overview', [TeacherCourseController::class, 'overview'], $teacherAccess);
+Router::get('/api/teacher/sessions', [TeacherCourseController::class, 'sessions'], $teacherAccess);
+Router::patch(
+    '/api/teacher/courses/{courseId}/sessions/{sessionId}',
+    [TeacherCourseController::class, 'registerSession'],
+    $teacherAccess
+);
 // Whole institute schedule (admin only)
 Router::get('/api/admin/schedule', [ScheduleController::class, 'admin'], $admin);
 Router::get('/api/teacher/students', [TeacherPanelController::class, 'students'], $teacherAccess);
+Router::get('/api/admin/dashboard', [DashboardController::class, 'show'], $admin);

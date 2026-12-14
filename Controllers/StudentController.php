@@ -8,6 +8,7 @@ use Core\HttpException;
 use Core\Request;
 use Core\Response;
 use Helpers\Account;
+use Helpers\Normalizer;
 use Helpers\Pagination;
 use Helpers\Schedule;
 use Helpers\Validator;
@@ -20,6 +21,23 @@ final class StudentController
     private const ROLE = 'student';
 
     private const SEARCH_COLUMNS = ['fullname', 'national_code', 'phone'];
+
+    private static function normalizedInput(array $body): array
+    {
+        foreach (['fullname', 'address'] as $field) {
+            if (isset($body[$field]) && is_string($body[$field])) {
+                $body[$field] = Normalizer::text($body[$field]);
+            }
+        }
+        if (isset($body['national_code']) && is_string($body['national_code'])) {
+            $body['national_code'] = Normalizer::nationalCode($body['national_code']);
+        }
+        if (isset($body['phone']) && is_string($body['phone'])) {
+            $body['phone'] = Normalizer::mobile($body['phone']);
+        }
+
+        return $body;
+    }
 
     public static function index(Request $request): void
     {
@@ -40,7 +58,7 @@ final class StudentController
 
         public static function store(Request $request): void
     {
-        $data = Validator::validate($request->body(), Rules::STUDENT_STORE);
+        $data = Validator::validate(self::normalizedInput($request->body()), Rules::STUDENT_STORE);
 
         $nationalCode = (string) $data['national_code'];
 
@@ -59,19 +77,30 @@ final class StudentController
         public static function update(Request $request, string $id): void
     {
         $studentId = Validator::id($id);
-        self::findOrFail($studentId);
+        $student = self::findOrFail($studentId);
 
-        $data = Validator::validate($request->body(), [
+        $data = Validator::validate(self::normalizedInput($request->body()), [
             'fullname' => ['required', 'max:100'],
+            'national_code' => ['national_code'],
             'phone' => ['required', 'mobile'],
             'address' => ['max:255'],
         ]);
 
-        User::update($studentId, self::ROLE, [
+        $fields = [
             'fullname' => $data['fullname'],
             'phone' => $data['phone'],
             'address' => $data['address'] ?? null,
-        ]);
+        ];
+        $nationalCode = $data['national_code'] ?? null;
+        if (is_string($nationalCode) && $nationalCode !== '') {
+            Account::assertAvailableForUpdate($nationalCode, $studentId);
+            $fields['national_code'] = $nationalCode;
+            if (($student['username'] ?? '') === '' || ($student['username'] ?? '') === ($student['national_code'] ?? '')) {
+                $fields['username'] = $nationalCode;
+            }
+        }
+
+        User::update($studentId, self::ROLE, $fields);
 
         Response::success(self::findOrFail($studentId), 'اطلاعات زبان‌آموز ویرایش شد');
     }
@@ -105,7 +134,7 @@ final class StudentController
     {
         $studentId = Validator::id($id);
         $student = self::findOrFail($studentId);
-        $date = Schedule::dateFilter($request);
+        $date = Schedule::optionalDateFilter($request);
 
         Response::success([
             'student' => $student,

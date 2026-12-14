@@ -81,7 +81,42 @@ final class Upload
             throw new RuntimeException('Cannot move uploaded file to: ' . $directory);
         }
 
-        return 'uploads/' . $folder . '/' . $name;
+        return '/uploads/' . $folder . '/' . $name;
+    }
+
+    public static function normalizeUrl(mixed $value): ?string
+    {
+        if (!is_string($value)) {
+            return null;
+        }
+
+        $trimmed = trim($value);
+        if ($trimmed === '' || str_contains($trimmed, '..') || str_contains($trimmed, '\\')) {
+            return null;
+        }
+
+        $path = parse_url($trimmed, PHP_URL_PATH);
+        if (!is_string($path) || $path === '') {
+            return null;
+        }
+
+        $normalized = '/' . ltrim($path, '/');
+        if (preg_match('#^/uploads/(?:slides|contents|users|professors)/[a-zA-Z0-9._-]+$#', $normalized) !== 1) {
+            return null;
+        }
+
+        return $normalized;
+    }
+
+    public static function publicPath(mixed $url): ?string
+    {
+        if (!is_string($url) || trim($url) === '') {
+            return null;
+        }
+
+        $trimmed = trim($url);
+
+        return str_starts_with($trimmed, 'uploads/') ? '/' . $trimmed : $trimmed;
     }
 
     public static function delete(?string $path): void
@@ -90,8 +125,13 @@ final class Upload
             return;
         }
 
+        $relative = ltrim($path, '/');
+        if (!str_starts_with($relative, 'uploads/')) {
+            return;
+        }
+
         $root = realpath(self::root());
-        $file = realpath(BASE_PATH . '/public/' . $path);
+        $file = realpath(self::diskPath($relative));
 
         if ($root === false || $file === false) {
             return;
@@ -102,13 +142,29 @@ final class Upload
         }
 
         if (is_file($file) && !unlink($file)) {
-    throw new RuntimeException('حذف فایل ناموفق بود');
-}
+            throw new RuntimeException('حذف فایل ناموفق بود');
+        }
+    }
+
+    public static function diskPath(string $path): string
+    {
+        return self::publicBase() . '/' . ltrim($path, '/');
+    }
+
+    public static function publicBase(): string
+    {
+        if (defined('PUBLIC_PATH') && is_string(PUBLIC_PATH) && PUBLIC_PATH !== '') {
+            return rtrim(PUBLIC_PATH, '/\\');
+        }
+
+        $publicDir = BASE_PATH . '/public';
+
+        return is_dir($publicDir) ? $publicDir : BASE_PATH;
     }
 
     private static function root(): string
     {
-        return BASE_PATH . '/public/uploads';
+        return self::publicBase() . '/uploads';
     }
 
     private static function invalid(string $message): HttpException

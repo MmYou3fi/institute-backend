@@ -18,7 +18,8 @@ final class ClassConflicts
             + self::students($input, $exceptClassId);
 
         if ($errors !== []) {
-            throw new HttpException('تداخل زمانی وجود دارد', 409, $errors);
+            $summary = implode(' | ', array_values(array_unique($errors)));
+            throw new HttpException($summary, 409, $errors);
         }
     }
 
@@ -27,10 +28,11 @@ final class ClassConflicts
         $errors = [];
 
         $statement = Database::connection()->prepare(
-            "SELECT c.title, c.class_num,
+            "SELECT c.title, c.class_num, u.fullname AS teacher_name,
                     TIME_FORMAT(t.s_clock, '%H:%i') AS s_clock,
                     TIME_FORMAT(t.e_clock, '%H:%i') AS e_clock
              FROM classes c
+             JOIN users u ON u.user_id = c.user_id
              JOIN class_time t ON t.class_id = c.class_id
              WHERE c.user_id = ?
                AND c.class_id <> ?
@@ -53,7 +55,7 @@ final class ClassConflicts
             $statement->closeCursor();
 
             if ($conflict !== false) {
-                $errors['times.' . $index] = 'مدرس در روز ' . self::dayName($time['day'])
+                $errors['times.' . $index] = 'تداخل مدرس (' . $conflict['teacher_name'] . '): در روز ' . self::dayName($time['day'])
                     . ' (' . $conflict['s_clock'] . ' تا ' . $conflict['e_clock'] . ')'
                     . ' کلاس «' . $conflict['title'] . '» (' . $conflict['class_num'] . ') دارد';
             }
@@ -65,10 +67,11 @@ final class ClassConflicts
     private static function location(array $input, int $exceptClassId): array
     {
         $statement = Database::connection()->prepare(
-            "SELECT c.title, c.class_num,
+            "SELECT c.title, c.class_num, l.location AS location_name,
                     TIME_FORMAT(t.s_clock, '%H:%i') AS s_clock,
                     TIME_FORMAT(t.e_clock, '%H:%i') AS e_clock
              FROM classes c
+             JOIN class_location l ON l.l_id = c.l_id
              JOIN class_time t ON t.class_id = c.class_id
              WHERE c.l_id = ?
                AND c.class_id <> ?
@@ -92,7 +95,7 @@ final class ClassConflicts
 
             if ($conflict !== false) {
                 return [
-                    'location_id' => 'مکان در روز ' . self::dayName($time['day'])
+                    'location_id' => 'تداخل کلاس فیزیکی (' . $conflict['location_name'] . '): در روز ' . self::dayName($time['day'])
                         . ' (' . $conflict['s_clock'] . ' تا ' . $conflict['e_clock'] . ')'
                         . ' برای کلاس «' . $conflict['title'] . '» (' . $conflict['class_num'] . ') اشغال است',
                 ];
@@ -141,7 +144,7 @@ final class ClassConflicts
                 $key = 'student_ids.' . $positions[(int) $conflict['user_id']];
 
                 if (!isset($errors[$key])) {
-                    $errors[$key] = 'زبان‌آموز «' . $conflict['fullname'] . '» در روز ' . self::dayName($time['day'])
+                    $errors[$key] = 'تداخل زبان‌آموز (' . $conflict['fullname'] . '): در روز ' . self::dayName($time['day'])
                         . ' (' . $conflict['s_clock'] . ' تا ' . $conflict['e_clock'] . ')'
                         . ' در کلاس «' . $conflict['title'] . '» (' . $conflict['class_num'] . ') حضور دارد';
                 }

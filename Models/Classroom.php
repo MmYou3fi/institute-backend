@@ -203,8 +203,7 @@ final class Classroom
         $statement = $pdo->prepare(
             'SELECT c.class_id, c.class_num, c.title, c.sessions, c.s_date, c.e_date,
                     c.user_id AS teacher_id, u.fullname AS teacher_name,
-                    c.l_id AS location_id, l.location AS location,
-                    (SELECT COUNT(*) FROM class_student cs WHERE cs.class_id = c.class_id) AS student_count '
+                    c.l_id AS location_id, l.location AS location '
             . $from . $where . ' ORDER BY c.class_id DESC LIMIT :limit OFFSET :offset'
         );
 
@@ -216,7 +215,59 @@ final class Classroom
         $statement->bindValue(':offset', $offset, PDO::PARAM_INT);
         $statement->execute();
 
-        return ['items' => $statement->fetchAll(), 'total' => $total];
+        $items = $statement->fetchAll();
+        if ($items === []) {
+            return ['items' => [], 'total' => $total];
+        }
+
+        $ids = array_map(static fn (array $item): int => (int) $item['class_id'], $items);
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+
+        $timesStmt = $pdo->prepare(
+            "SELECT class_id, day, TIME_FORMAT(s_clock, '%H:%i') AS s_clock, TIME_FORMAT(e_clock, '%H:%i') AS e_clock
+             FROM class_time
+             WHERE class_id IN ($placeholders)
+             ORDER BY day, s_clock"
+        );
+        $timesStmt->execute($ids);
+
+        $timesByClass = [];
+        foreach ($timesStmt->fetchAll() as $row) {
+            $timesByClass[(int) $row['class_id']][] = [
+                'day' => (int) $row['day'],
+                's_clock' => $row['s_clock'],
+                'e_clock' => $row['e_clock'],
+            ];
+        }
+
+        $studentsStmt = $pdo->prepare(
+            "SELECT class_id, user_id
+             FROM class_student
+             WHERE class_id IN ($placeholders)
+             ORDER BY user_id"
+        );
+        $studentsStmt->execute($ids);
+
+        $studentsByClass = [];
+        foreach ($studentsStmt->fetchAll() as $row) {
+            $studentsByClass[(int) $row['class_id']][] = (int) $row['user_id'];
+        }
+
+        $items = array_map(
+            static function (array $item) use ($timesByClass, $studentsByClass): array {
+                $classId = (int) $item['class_id'];
+                $studentIds = $studentsByClass[$classId] ?? [];
+
+                return $item + [
+                    'student_count' => count($studentIds),
+                    'times' => $timesByClass[$classId] ?? [],
+                    'student_ids' => $studentIds,
+                ];
+            },
+            $items
+        );
+
+        return ['items' => $items, 'total' => $total];
     }
 
         public static function delete(int $id): void

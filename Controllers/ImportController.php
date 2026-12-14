@@ -22,7 +22,7 @@ final class ImportController
 
     private const MODES = ['strict', 'partial'];
 
-    private const HASH_COST = 10;
+    private const HASH_COST = 8;
 
     public static function template(Request $request, string $type): void
     {

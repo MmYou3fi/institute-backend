@@ -9,7 +9,7 @@ use Core\Request;
 final class Pagination
 {
     private const DEFAULT_PER_PAGE = 10;
-    private const MAX_PER_PAGE = 100;
+    private const MAX_PER_PAGE = 500;
     private const MAX_PAGE = 1000000;
 
     public static function fromRequest(Request $request): array

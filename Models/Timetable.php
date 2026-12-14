@@ -10,7 +10,6 @@ final class Timetable
 {
     private const BASE_QUERY = "SELECT c.class_id, c.title, c.class_num, c.s_date, c.e_date,
             c.user_id AS teacher_id, u.fullname AS teacher_name, l.location AS location,
-            (SELECT COUNT(*) FROM class_student cc WHERE cc.class_id = c.class_id) AS student_count,
             t.day,
             TIME_FORMAT(t.s_clock, '%H:%i') AS s_clock,
             TIME_FORMAT(t.e_clock, '%H:%i') AS e_clock
@@ -52,9 +51,38 @@ final class Timetable
             . ($conditions === [] ? '' : ' WHERE ' . implode(' AND ', $conditions))
             . ' ORDER BY t.day, t.s_clock, c.class_id';
 
-        $statement = Database::connection()->prepare($sql);
+        $pdo = Database::connection();
+        $statement = $pdo->prepare($sql);
         $statement->execute($params);
 
-        return $statement->fetchAll();
+        $rows = $statement->fetchAll();
+        if ($rows === []) {
+            return [];
+        }
+
+        $classIds = array_values(array_unique(array_map(
+            static fn (array $row): int => (int) $row['class_id'],
+            $rows
+        )));
+        $placeholders = implode(',', array_fill(0, count($classIds), '?'));
+        $countsStmt = $pdo->prepare(
+            "SELECT class_id, COUNT(*) AS cnt
+             FROM class_student
+             WHERE class_id IN ($placeholders)
+             GROUP BY class_id"
+        );
+        $countsStmt->execute($classIds);
+
+        $countsByClass = [];
+        foreach ($countsStmt->fetchAll() as $countRow) {
+            $countsByClass[(int) $countRow['class_id']] = (int) $countRow['cnt'];
+        }
+
+        foreach ($rows as &$row) {
+            $row['student_count'] = $countsByClass[(int) $row['class_id']] ?? 0;
+        }
+        unset($row);
+
+        return $rows;
     }
 }

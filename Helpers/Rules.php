@@ -17,5 +17,6 @@ final class Rules
         'fullname' => ['required', 'max:100'],
         'national_code' => ['required', 'national_code'],
         'skill' => ['required', 'max:100'],
+        'phone' => ['mobile'],
     ];
 }

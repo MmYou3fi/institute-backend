@@ -4,9 +4,35 @@ declare(strict_types=1);
 
 namespace Helpers;
 use Core\Request;
+use DateTimeImmutable;
 
 final class Schedule
 {
+    private const DAY_NAMES = [
+        'شنبه',
+        'یکشنبه',
+        'دوشنبه',
+        'سه‌شنبه',
+        'چهارشنبه',
+        'پنجشنبه',
+        'جمعه',
+    ];
+
+    public static function dayName(int $day): string
+    {
+        return self::DAY_NAMES[$day] ?? (string) $day;
+    }
+
+    /**
+     * Returns the database weekday (0 = Saturday ... 6 = Friday) of a Gregorian date.
+     */
+    public static function dayFromDate(string $date): int
+    {
+        $weekday = (int) (new DateTimeImmutable($date))->format('w');
+
+        return ($weekday + 1) % 7;
+    }
+
     public static function groupByClass(array $rows): array
     {
         $classes = [];
@@ -86,5 +112,14 @@ final class Schedule
         $validated = Validator::validate(['date' => $date], ['date' => ['required', 'date']]);
 
         return (string) $validated['date'];
+    }
+
+    public static function optionalDateFilter(Request $request): ?string
+    {
+        if ($request->query('date') === null) {
+            return null;
+        }
+
+        return self::dateFilter($request);
     }
 }
