@@ -19,6 +19,10 @@ class Router {
         self::add('PUT', $path, $handler, $middlewares);
     }
 
+    public static function patch(string $path, callable $handler, array $middlewares = []): void {
+        self::add('PATCH', $path, $handler, $middlewares);
+    }
+
     public static function delete(string $path, callable $handler, array $middlewares = []): void {
         self::add('DELETE', $path, $handler, $middlewares);
     }

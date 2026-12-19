@@ -20,6 +20,9 @@ use Controllers\LocationController;
 use Controllers\ClassController;
 use Controllers\ScheduleController;
 use Controllers\TeacherPanelController;
+use Controllers\DashboardController;
+use Controllers\OnlineClassController;
+use Controllers\ScoreController;
 
 
 
@@ -95,3 +98,38 @@ Router::get('/api/teacher/schedule', [ScheduleController::class, 'teacher'], $te
 // Whole institute schedule (admin only)
 Router::get('/api/admin/schedule', [ScheduleController::class, 'admin'], $admin);
 Router::get('/api/teacher/students', [TeacherPanelController::class, 'students'], $teacherAccess);
+Router::get('/api/admin/dashboard', [DashboardController::class, 'show'], $admin);
+
+// Online classes (teacher panel)
+Router::get('/api/teacher/online-classes', [OnlineClassController::class, 'teacherIndex'], $teacherAccess);
+Router::post('/api/teacher/online-classes/apply-link', [OnlineClassController::class, 'applyLink'], $teacherAccess);
+Router::post('/api/teacher/online-classes/disable-all', [OnlineClassController::class, 'disableAll'], $teacherAccess);
+Router::put('/api/teacher/online-classes/{classId}', [OnlineClassController::class, 'teacherUpdate'], $teacherAccess);
+Router::patch('/api/teacher/online-classes/{classId}/status', [OnlineClassController::class, 'teacherStatus'], $teacherAccess);
+
+// Online classes (student panel)
+Router::get('/api/student/online-classes', [OnlineClassController::class, 'studentIndex'], $studentAccess);
+
+// Online classes (admin panel)
+Router::get('/api/admin/online-classes', [OnlineClassController::class, 'adminIndex'], $admin);
+Router::put('/api/admin/online-classes/{classId}', [OnlineClassController::class, 'adminUpdate'], $admin);
+Router::patch('/api/admin/online-classes/{classId}/status', [OnlineClassController::class, 'adminStatus'], $admin);
+Router::post('/api/admin/online-classes/teachers/{teacherId}/disable-all', [OnlineClassController::class, 'adminDisableTeacher'], $admin);
+
+// Scores (teacher panel)
+Router::get('/api/teacher/scores', [ScoreController::class, 'teacherIndex'], $teacherAccess);
+Router::post('/api/teacher/scores', [ScoreController::class, 'teacherStore'], $teacherAccess);
+Router::get('/api/teacher/scores/assessments/{assessmentId}', [ScoreController::class, 'teacherShow'], $teacherAccess);
+Router::put('/api/teacher/scores/assessments/{assessmentId}', [ScoreController::class, 'teacherUpdate'], $teacherAccess);
+Router::patch('/api/teacher/scores/assessments/{assessmentId}/finalize', [ScoreController::class, 'teacherFinalize'], $teacherAccess);
+Router::delete('/api/teacher/scores/assessments/{assessmentId}', [ScoreController::class, 'teacherDestroy'], $teacherAccess);
+
+// Scores (student panel)
+Router::get('/api/student/scores', [ScoreController::class, 'studentIndex'], $studentAccess);
+Router::post('/api/student/scores/{scoreId}/protest', [ScoreController::class, 'studentProtest'], $studentAccess);
+
+// Scores (admin panel)
+Router::get('/api/admin/scores', [ScoreController::class, 'adminIndex'], $admin);
+Router::get('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminShow'], $admin);
+Router::put('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminUpdate'], $admin);
+Router::delete('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminDestroy'], $admin);

@@ -148,4 +148,93 @@ CREATE TABLE IF NOT EXISTS professors (
     about TEXT NULL,
     img_url VARCHAR(255) NULL,
     PRIMARY KEY(professor_id)
-) ENGINE=InnoDB;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 12. landing page: statistics (e.g. number of students, years of experience)
+CREATE TABLE IF NOT EXISTS statistics (
+    statistic_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    title VARCHAR(150) NOT NULL,
+    value VARCHAR(100) NOT NULL,
+    PRIMARY KEY(statistic_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 13. online_class (one row per class; user_id is the teacher)
+CREATE TABLE IF NOT EXISTS online_class (
+    oc_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    class_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    url VARCHAR(500) NULL,
+    s_time TIME NULL,
+    e_time TIME NULL,
+    `date` DATE NULL,
+    note TEXT NULL,
+    status ENUM('active', 'inactive') NOT NULL DEFAULT 'inactive',
+    create_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (oc_id),
+    UNIQUE KEY uq_online_class_class (class_id),
+    KEY idx_online_class_user (user_id),
+    KEY idx_online_class_status (status),
+    CONSTRAINT fk_online_class_class FOREIGN KEY (class_id)
+    REFERENCES classes (class_id)
+    ON DELETE CASCADE
+    ON UPDATE CASCADE,
+    CONSTRAINT fk_online_class_user FOREIGN KEY (user_id)
+    REFERENCES users (user_id)
+    ON DELETE RESTRICT
+    ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 14. assessments (one row per assessment of a class)
+CREATE TABLE IF NOT EXISTS assessments (
+    assessment_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+    class_id INT UNSIGNED NOT NULL,
+    title VARCHAR(150) NOT NULL,
+    max_score DECIMAL(6,2) NOT NULL DEFAULT 20.00,
+    `date` DATE NOT NULL,
+    note TEXT NULL,
+    average DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    highest_score DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    finalized_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (assessment_id),
+    KEY idx_assessments_class_date (class_id, `date`),
+    CONSTRAINT fk_assessments_class FOREIGN KEY (class_id)
+        REFERENCES classes (class_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_assessments_max_positive CHECK (max_score > 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 15. scors (one score row per student per assessment)
+CREATE TABLE IF NOT EXISTS scors (
+    score_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    assessment_id INT UNSIGNED NOT NULL,
+    class_id INT UNSIGNED NOT NULL,
+    user_id INT UNSIGNED NOT NULL,
+    score DECIMAL(6,2) NOT NULL DEFAULT 0.00,
+    status ENUM('initial', 'protested', 'finalized') NOT NULL DEFAULT 'initial',
+    protest TEXT NULL,
+    protested_at TIMESTAMP NULL DEFAULT NULL,
+    finalized_at TIMESTAMP NULL DEFAULT NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (score_id),
+    UNIQUE KEY uq_scors_assessment_student (assessment_id, user_id),
+    KEY idx_scors_class_user (class_id, user_id),
+    KEY idx_scors_user (user_id),
+    KEY idx_scors_status (status),
+    CONSTRAINT fk_scors_assessment FOREIGN KEY (assessment_id)
+        REFERENCES assessments (assessment_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_scors_class FOREIGN KEY (class_id)
+        REFERENCES classes (class_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT fk_scors_user FOREIGN KEY (user_id)
+        REFERENCES users (user_id)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
+    CONSTRAINT chk_scors_non_negative CHECK (score >= 0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

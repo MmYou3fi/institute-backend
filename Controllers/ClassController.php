@@ -14,6 +14,7 @@ use Helpers\Pagination;
 use Helpers\Validator;
 use Models\Classroom;
 use Models\ClassLocation;
+use Models\OnlineClass;
 use Models\User;
 use PDOException;
 use Throwable;
@@ -94,6 +95,7 @@ final class ClassController
             ClassConflicts::assertNone($input, $classId);
 
             Classroom::update($classId, $input);
+            OnlineClass::syncTeacher($classId, (int) $input['teacher_id']);
             Classroom::replaceStudents($classId, $input['student_ids']);
             Classroom::replaceTimes($classId, $input['times']);
         });
