@@ -23,6 +23,7 @@ use Controllers\TeacherPanelController;
 use Controllers\DashboardController;
 use Controllers\OnlineClassController;
 use Controllers\ScoreController;
+use Controllers\ExamController;
 
 
 
@@ -133,3 +134,35 @@ Router::get('/api/admin/scores', [ScoreController::class, 'adminIndex'], $admin)
 Router::get('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminShow'], $admin);
 Router::put('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminUpdate'], $admin);
 Router::delete('/api/admin/scores/assessments/{assessmentId}', [ScoreController::class, 'adminDestroy'], $admin);
+
+// Online exams (teacher panel)
+Router::get('/api/teacher/exams', [ExamController::class, 'teacherIndex'], $teacherAccess);
+Router::post('/api/teacher/exams', [ExamController::class, 'teacherStore'], $teacherAccess);
+Router::get('/api/teacher/exams/{examId}', [ExamController::class, 'teacherShow'], $teacherAccess);
+Router::put('/api/teacher/exams/{examId}', [ExamController::class, 'teacherUpdate'], $teacherAccess);
+Router::get('/api/teacher/exams/{examId}/questions', [ExamController::class, 'teacherQuestions'], $teacherAccess);
+Router::put('/api/teacher/exams/{examId}/questions', [ExamController::class, 'teacherSaveQuestions'], $teacherAccess);
+Router::patch('/api/teacher/exams/{examId}/status', [ExamController::class, 'teacherStatus'], $teacherAccess);
+Router::post('/api/teacher/exams/{examId}/close', [ExamController::class, 'teacherClose'], $teacherAccess);
+Router::get('/api/teacher/exams/{examId}/status', [ExamController::class, 'teacherStatusView'], $teacherAccess);
+Router::post('/api/teacher/exams/{examId}/attempts/{attemptId}/reactivate', [ExamController::class, 'teacherReactivate'], $teacherAccess);
+Router::delete('/api/teacher/exams/{examId}', [ExamController::class, 'teacherDestroy'], $teacherAccess);
+
+// Online exams (student panel)
+Router::get('/api/student/exams', [ExamController::class, 'studentIndex'], $studentAccess);
+Router::post('/api/student/exams/{examId}/start', [ExamController::class, 'studentStart'], $studentAccess);
+Router::put('/api/student/exams/{examId}/answers', [ExamController::class, 'studentAnswer'], $studentAccess);
+Router::post('/api/student/exams/{examId}/exit', [ExamController::class, 'studentExit'], $studentAccess);
+Router::post('/api/student/exams/{examId}/submit', [ExamController::class, 'studentSubmit'], $studentAccess);
+
+// Online exams (admin panel) - POST /api/admin/exams does not exist
+Router::get('/api/admin/exams', [ExamController::class, 'adminIndex'], $admin);
+Router::get('/api/admin/exams/{examId}', [ExamController::class, 'adminShow'], $admin);
+Router::put('/api/admin/exams/{examId}', [ExamController::class, 'adminUpdate'], $admin);
+Router::get('/api/admin/exams/{examId}/questions', [ExamController::class, 'adminQuestions'], $admin);
+Router::put('/api/admin/exams/{examId}/questions', [ExamController::class, 'adminSaveQuestions'], $admin);
+Router::patch('/api/admin/exams/{examId}/status', [ExamController::class, 'adminStatus'], $admin);
+Router::post('/api/admin/exams/{examId}/close', [ExamController::class, 'adminClose'], $admin);
+Router::get('/api/admin/exams/{examId}/status', [ExamController::class, 'adminStatusView'], $admin);
+Router::post('/api/admin/exams/{examId}/attempts/{attemptId}/reactivate', [ExamController::class, 'adminReactivate'], $admin);
+Router::delete('/api/admin/exams/{examId}', [ExamController::class, 'adminDestroy'], $admin);
