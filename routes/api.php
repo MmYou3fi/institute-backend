@@ -24,6 +24,7 @@ use Controllers\DashboardController;
 use Controllers\OnlineClassController;
 use Controllers\ScoreController;
 use Controllers\ExamController;
+use Controllers\AssignmentController;
 
 
 
@@ -166,3 +167,39 @@ Router::post('/api/admin/exams/{examId}/close', [ExamController::class, 'adminCl
 Router::get('/api/admin/exams/{examId}/status', [ExamController::class, 'adminStatusView'], $admin);
 Router::post('/api/admin/exams/{examId}/attempts/{attemptId}/reactivate', [ExamController::class, 'adminReactivate'], $admin);
 Router::delete('/api/admin/exams/{examId}', [ExamController::class, 'adminDestroy'], $admin);
+
+// Assignments (teacher panel)
+Router::get('/api/teacher/assignments', [AssignmentController::class, 'teacherIndex'], $teacherAccess);
+Router::post('/api/teacher/assignments', [AssignmentController::class, 'teacherStore'], $teacherAccess);
+Router::get('/api/teacher/assignments/{assignmentId}', [AssignmentController::class, 'teacherShow'], $teacherAccess);
+Router::put('/api/teacher/assignments/{assignmentId}', [AssignmentController::class, 'teacherUpdate'], $teacherAccess);
+Router::post('/api/teacher/assignments/{assignmentId}/attachments', [AssignmentController::class, 'teacherAddAttachments'], $teacherAccess);
+Router::delete('/api/teacher/assignments/{assignmentId}/attachments/{attachmentId}', [AssignmentController::class, 'teacherDeleteAttachment'], $teacherAccess);
+Router::patch('/api/teacher/assignments/{assignmentId}/status', [AssignmentController::class, 'teacherStatus'], $teacherAccess);
+Router::post('/api/teacher/assignments/{assignmentId}/close', [AssignmentController::class, 'teacherClose'], $teacherAccess);
+Router::get('/api/teacher/assignments/{assignmentId}/status', [AssignmentController::class, 'teacherStatusView'], $teacherAccess);
+Router::get('/api/teacher/assignments/{assignmentId}/students/{cId}/submissions', [AssignmentController::class, 'teacherStudentSubmissions'], $teacherAccess);
+Router::post('/api/teacher/assignments/{assignmentId}/students/{cId}/reopen', [AssignmentController::class, 'teacherReopen'], $teacherAccess);
+Router::delete('/api/teacher/assignments/{assignmentId}', [AssignmentController::class, 'teacherDestroy'], $teacherAccess);
+
+// Assignments (student panel)
+Router::get('/api/student/assignments', [AssignmentController::class, 'studentIndex'], $studentAccess);
+Router::post('/api/student/assignments/{assignmentId}/submissions', [AssignmentController::class, 'studentSubmit'], $studentAccess);
+Router::get('/api/student/assignments/{assignmentId}/submissions', [AssignmentController::class, 'studentSubmissions'], $studentAccess);
+
+// Assignments (admin panel) - POST /api/admin/assignments does not exist
+Router::get('/api/admin/assignments', [AssignmentController::class, 'adminIndex'], $admin);
+Router::get('/api/admin/assignments/{assignmentId}', [AssignmentController::class, 'adminShow'], $admin);
+Router::put('/api/admin/assignments/{assignmentId}', [AssignmentController::class, 'adminUpdate'], $admin);
+Router::post('/api/admin/assignments/{assignmentId}/attachments', [AssignmentController::class, 'adminAddAttachments'], $admin);
+Router::delete('/api/admin/assignments/{assignmentId}/attachments/{attachmentId}', [AssignmentController::class, 'adminDeleteAttachment'], $admin);
+Router::patch('/api/admin/assignments/{assignmentId}/status', [AssignmentController::class, 'adminStatus'], $admin);
+Router::post('/api/admin/assignments/{assignmentId}/close', [AssignmentController::class, 'adminClose'], $admin);
+Router::get('/api/admin/assignments/{assignmentId}/status', [AssignmentController::class, 'adminStatusView'], $admin);
+Router::get('/api/admin/assignments/{assignmentId}/students/{cId}/submissions', [AssignmentController::class, 'adminStudentSubmissions'], $admin);
+Router::post('/api/admin/assignments/{assignmentId}/students/{cId}/reopen', [AssignmentController::class, 'adminReopen'], $admin);
+Router::delete('/api/admin/assignments/{assignmentId}', [AssignmentController::class, 'adminDestroy'], $admin);
+
+// Assignments (protected private file downloads for any authenticated role)
+Router::get('/api/files/submissions/{fileId}', [AssignmentController::class, 'downloadSubmissionFile'], [[AuthMiddleware::class, 'handle']]);
+Router::get('/api/files/attachments/{attachmentId}', [AssignmentController::class, 'downloadAttachment'], [[AuthMiddleware::class, 'handle']]);
