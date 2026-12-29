@@ -302,18 +302,23 @@ CREATE TABLE IF NOT EXISTS exam_options (
         ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 19. exam_attempts (one row per student enrollment per exam)
+-- 19. exam_attempts (versioned attempts: one latest row per student enrollment per exam)
 CREATE TABLE IF NOT EXISTS exam_attempts (
     attempt_id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     exam_id INT UNSIGNED NOT NULL,
     c_id INT UNSIGNED NOT NULL,
+    attempt_no SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+    is_latest TINYINT(1) NOT NULL DEFAULT 1,
     started_at DATETIME NOT NULL,
     submitted_at DATETIME NULL DEFAULT NULL,
+    reopened_at DATETIME NULL DEFAULT NULL,
     status ENUM('in_progress', 'completed', 'exited') NOT NULL DEFAULT 'in_progress',
+    retake_allowed TINYINT(1) NOT NULL DEFAULT 0,
     auto_score DECIMAL(6,2) NOT NULL DEFAULT 0.00,
     final_score DECIMAL(6,2) NULL DEFAULT NULL,
     PRIMARY KEY (attempt_id),
-    UNIQUE KEY uq_exam_attempts_exam_enrollment (exam_id, c_id),
+    UNIQUE KEY uq_exam_attempts_exam_cid_no (exam_id, c_id, attempt_no),
+    KEY idx_exam_attempts_exam_cid_latest (exam_id, c_id, is_latest),
     KEY idx_exam_attempts_c_id (c_id),
     KEY idx_exam_attempts_status (exam_id, status),
     CONSTRAINT fk_exam_attempts_exam FOREIGN KEY (exam_id)
@@ -326,7 +331,8 @@ CREATE TABLE IF NOT EXISTS exam_attempts (
         ON UPDATE CASCADE,
     CONSTRAINT chk_exam_attempts_scores CHECK (
         auto_score >= 0 AND (final_score IS NULL OR final_score >= 0)
-    )
+    ),
+    CONSTRAINT chk_exam_attempts_no CHECK (attempt_no >= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 20. exam_answers (one row per answered question in an attempt)

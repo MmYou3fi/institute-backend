@@ -146,6 +146,7 @@ Router::put('/api/teacher/exams/{examId}/questions', [ExamController::class, 'te
 Router::patch('/api/teacher/exams/{examId}/status', [ExamController::class, 'teacherStatus'], $teacherAccess);
 Router::post('/api/teacher/exams/{examId}/close', [ExamController::class, 'teacherClose'], $teacherAccess);
 Router::get('/api/teacher/exams/{examId}/status', [ExamController::class, 'teacherStatusView'], $teacherAccess);
+Router::get('/api/teacher/exams/{examId}/students/{cId}/attempts', [ExamController::class, 'teacherStudentAttempts'], $teacherAccess);
 Router::post('/api/teacher/exams/{examId}/attempts/{attemptId}/reactivate', [ExamController::class, 'teacherReactivate'], $teacherAccess);
 Router::delete('/api/teacher/exams/{examId}', [ExamController::class, 'teacherDestroy'], $teacherAccess);
 
@@ -165,6 +166,7 @@ Router::put('/api/admin/exams/{examId}/questions', [ExamController::class, 'admi
 Router::patch('/api/admin/exams/{examId}/status', [ExamController::class, 'adminStatus'], $admin);
 Router::post('/api/admin/exams/{examId}/close', [ExamController::class, 'adminClose'], $admin);
 Router::get('/api/admin/exams/{examId}/status', [ExamController::class, 'adminStatusView'], $admin);
+Router::get('/api/admin/exams/{examId}/students/{cId}/attempts', [ExamController::class, 'adminStudentAttempts'], $admin);
 Router::post('/api/admin/exams/{examId}/attempts/{attemptId}/reactivate', [ExamController::class, 'adminReactivate'], $admin);
 Router::delete('/api/admin/exams/{examId}', [ExamController::class, 'adminDestroy'], $admin);
 

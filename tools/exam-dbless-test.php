@@ -255,6 +255,75 @@ check(
     'reactivate: zero extend changes nothing'
 );
 
+// --- Exam::shapeAttemptHistory (v1.1) ---
+$historyQuestions = [
+    [
+        'question_id' => 1, 'question_text' => 'Q1', 'question_type' => 'multiple_choice',
+        'score' => 5, 'sort_order' => 1,
+        'options' => [
+            ['option_id' => 11, 'option_text' => 'A', 'is_correct' => true, 'sort_order' => 1],
+            ['option_id' => 12, 'option_text' => 'B', 'is_correct' => false, 'sort_order' => 2],
+        ],
+    ],
+    [
+        'question_id' => 2, 'question_text' => 'Q2', 'question_type' => 'true_false',
+        'score' => 5, 'sort_order' => 2,
+        'options' => [
+            ['option_id' => 21, 'option_text' => 'درست', 'is_correct' => true, 'sort_order' => 1],
+            ['option_id' => 22, 'option_text' => 'نادرست', 'is_correct' => false, 'sort_order' => 2],
+        ],
+    ],
+    [
+        'question_id' => 3, 'question_text' => 'Q3', 'question_type' => 'true_false',
+        'score' => 5, 'sort_order' => 3,
+        'options' => [
+            ['option_id' => 31, 'option_text' => 'درست', 'is_correct' => true, 'sort_order' => 1],
+            ['option_id' => 32, 'option_text' => 'نادرست', 'is_correct' => false, 'sort_order' => 2],
+        ],
+    ],
+];
+$historyAttempts = [
+    [
+        'attempt_id' => 7009, 'attempt_no' => 2, 'is_latest' => 1, 'status' => 'completed',
+        'started_at' => '2026-12-20 16:50:00', 'submitted_at' => '2026-12-20 17:12:00',
+        'auto_score' => '10.00', 'final_score' => '10.00',
+    ],
+    [
+        'attempt_id' => 7004, 'attempt_no' => 1, 'is_latest' => 0, 'status' => 'completed',
+        'started_at' => '2026-12-20 16:04:00', 'submitted_at' => '2026-12-20 16:28:00',
+        'auto_score' => '5.00', 'final_score' => null,
+    ],
+];
+$historyAnswers = [
+    7009 => [
+        1 => ['attempt_id' => 7009, 'question_id' => 1, 'selected_option_id' => 11, 'is_correct' => 1, 'earned_score' => '5.00'],
+        2 => ['attempt_id' => 7009, 'question_id' => 2, 'selected_option_id' => 22, 'is_correct' => 0, 'earned_score' => '0.00'],
+    ],
+    7004 => [
+        1 => ['attempt_id' => 7004, 'question_id' => 1, 'selected_option_id' => 12, 'is_correct' => 0, 'earned_score' => '0.00'],
+    ],
+];
+$shaped = Exam::shapeAttemptHistory($historyAttempts, $historyQuestions, $historyAnswers);
+
+check(count($shaped) === 2, 'history: both versions returned');
+check($shaped[0]['attempt_id'] === 7009 && $shaped[0]['attempt_no'] === 2, 'history: attempt 2 metadata');
+check($shaped[0]['is_latest'] === true && $shaped[1]['is_latest'] === false, 'history: is_latest flag per version');
+check($shaped[0]['started_at'] === '2026-12-20T16:50:00+03:30', 'history: started_at ISO with Tehran offset');
+check($shaped[0]['submitted_at'] === '2026-12-20T17:12:00+03:30', 'history: submitted_at ISO with Tehran offset');
+check($shaped[1]['final_score'] === null, 'history: null final_score stays null');
+check($shaped[0]['summary'] === ['total_questions' => 3, 'correct_count' => 1, 'wrong_count' => 1, 'unanswered_count' => 1], 'history: summary counts');
+check($shaped[0]['answers'][0]['result_status'] === 'correct', 'history: correct answer marked');
+check($shaped[0]['answers'][0]['is_correct'] === true && $shaped[0]['answers'][0]['earned_score'] === 5, 'history: correct answer score');
+check($shaped[0]['answers'][0]['correct_option_id'] === 11 && $shaped[0]['answers'][0]['selected_option_id'] === 11, 'history: correct and selected option ids');
+check($shaped[0]['answers'][0]['options'][0]['is_selected'] === true && $shaped[0]['answers'][0]['options'][0]['is_correct'] === true, 'history: option flags');
+check($shaped[0]['answers'][1]['result_status'] === 'wrong' && $shaped[0]['answers'][1]['earned_score'] === 0, 'history: wrong answer marked');
+check($shaped[0]['answers'][1]['selected_option_id'] === 22 && $shaped[0]['answers'][1]['correct_option_id'] === 21, 'history: wrong answer option ids');
+check($shaped[0]['answers'][2]['result_status'] === 'unanswered', 'history: missing answer is unanswered');
+check($shaped[0]['answers'][2]['selected_option_id'] === null && $shaped[0]['answers'][2]['is_correct'] === false, 'history: unanswered flags');
+check($shaped[0]['answers'][2]['earned_score'] === 0, 'history: unanswered earns zero');
+check($shaped[0]['answers'][2]['options'][0]['is_selected'] === false, 'history: no option selected when unanswered');
+check($shaped[1]['summary'] === ['total_questions' => 3, 'correct_count' => 0, 'wrong_count' => 1, 'unanswered_count' => 2], 'history: version 1 uses only its own answers');
+
 // --- Static / security checks ---
 $migration = (string) file_get_contents(BASE_PATH . '/database/migrations/2026_12_20_online_exams.sql');
 foreach (['exams', 'exam_questions', 'exam_options', 'exam_attempts', 'exam_answers'] as $table) {
@@ -270,7 +339,24 @@ foreach (['exams', 'exam_questions', 'exam_options', 'exam_attempts', 'exam_answ
 $routes = (string) file_get_contents(BASE_PATH . '/routes/api.php');
 check(preg_match("#Router::post\\('/api/admin/exams'#", $routes) !== 1, 'routes: POST /api/admin/exams absent');
 check(str_contains($routes, "Router::post('/api/teacher/exams'"), 'routes: teacher create present');
-check(substr_count($routes, "ExamController::class") === 26, 'routes: 26 online exam routes registered');
+check(substr_count($routes, "ExamController::class") === 28, 'routes: 28 online exam routes registered');
+check(str_contains($routes, "Router::get('/api/teacher/exams/{examId}/students/{cId}/attempts', [ExamController::class, 'teacherStudentAttempts'], \$teacherAccess);"), 'routes: teacher attempts route present');
+check(str_contains($routes, "Router::get('/api/admin/exams/{examId}/students/{cId}/attempts', [ExamController::class, 'adminStudentAttempts'], \$admin);"), 'routes: admin attempts route present');
+
+$v11Migration = (string) file_get_contents(BASE_PATH . '/database/migrations/2026_12_29_online_exam_attempt_versions.sql');
+foreach (['attempt_no', 'is_latest', 'retake_allowed', 'reopened_at'] as $column) {
+    check(str_contains($v11Migration, 'ADD COLUMN ' . $column), "migration v1.1: column {$column} added");
+}
+check(str_contains($v11Migration, 'uq_exam_attempts_exam_cid_no (exam_id, c_id, attempt_no)'), 'migration v1.1: new unique key');
+check(str_contains($v11Migration, 'idx_exam_attempts_exam_cid_latest (exam_id, c_id, is_latest)'), 'migration v1.1: latest index');
+check(str_contains($v11Migration, 'chk_exam_attempts_no CHECK (attempt_no >= 1)'), 'migration v1.1: attempt_no check');
+check(preg_match('/\b(DROP TABLE|DELETE FROM|TRUNCATE|INSERT INTO)\b/i', $v11Migration) !== 1, 'migration v1.1: no destructive statement');
+check(!str_contains($v11Migration, 'CREATE TABLE'), 'migration v1.1: no new table');
+foreach (['attempt_no', 'is_latest', 'retake_allowed', 'reopened_at', 'chk_exam_attempts_no'] as $token) {
+    check(str_contains($schema, $token), "schema: exam_attempts has {$token}");
+}
+check(str_contains($schema, 'UNIQUE KEY uq_exam_attempts_exam_cid_no (exam_id, c_id, attempt_no)'), 'schema: versioned unique key');
+check(!str_contains($schema, 'uq_exam_attempts_exam_enrollment'), 'schema: old unique key removed');
 
 $controller = (string) file_get_contents(BASE_PATH . '/Controllers/ExamController.php');
 $studentPart = substr(
@@ -287,15 +373,31 @@ $studentQuestionsBody = $studentQuestionsStart === false ? '' : substr($model, $
 check(!str_contains($studentQuestionsBody, 'is_correct'), 'security: studentQuestions query has no is_correct');
 check(!str_contains($studentQuestionsBody, 'earned_score'), 'security: studentQuestions query has no earned_score');
 
+// --- v1.1 model checks ---
+check(str_contains($model, 'public static function allowRetake'), 'model v1.1: allowRetake exists');
+check(str_contains($model, 'public static function archiveAttempt'), 'model v1.1: archiveAttempt exists');
+check(str_contains($model, 'public static function attemptHistory'), 'model v1.1: attemptHistory exists');
+check(str_contains($model, 'public static function shapeAttemptHistory'), 'model v1.1: shapeAttemptHistory exists');
+check(str_contains($model, 'ea.is_latest = 1'), 'model v1.1: queries filter latest attempt');
+check(str_contains($model, 'retake_allowed = 1, reopened_at = :now'), 'model v1.1: reactivate only sets retake permission');
+check(!str_contains($model, 'final_score = NULL'), 'model v1.1: reactivate does not reset scores');
+check(str_contains($model, 'is_latest = 0, retake_allowed = 0'), 'model v1.1: new attempt archives the old one');
+$allowRetakeStart = strpos($model, 'public static function allowRetake');
+$allowRetakeBody = $allowRetakeStart === false ? '' : substr($model, $allowRetakeStart, 400);
+check(!str_contains($allowRetakeBody, 'status =') && !str_contains($allowRetakeBody, 'auto_score'), 'model v1.1: allowRetake leaves status and scores untouched');
+
+// The latest-attempt join must exist in the close transfer and score views.
+check(substr_count($model, 'AND ea.is_latest = 1') >= 2, 'model v1.1: score transfer and status use latest attempt');
+
 $teacherMethods = [
     'teacherIndex', 'teacherStore', 'teacherShow', 'teacherUpdate', 'teacherQuestions',
     'teacherSaveQuestions', 'teacherStatus', 'teacherClose', 'teacherStatusView',
-    'teacherReactivate', 'teacherDestroy',
+    'teacherReactivate', 'teacherStudentAttempts', 'teacherDestroy',
 ];
 $studentMethods = ['studentIndex', 'studentStart', 'studentAnswer', 'studentExit', 'studentSubmit'];
 $adminMethods = [
     'adminIndex', 'adminShow', 'adminUpdate', 'adminQuestions', 'adminSaveQuestions',
-    'adminStatus', 'adminClose', 'adminStatusView', 'adminReactivate', 'adminDestroy',
+    'adminStatus', 'adminClose', 'adminStatusView', 'adminReactivate', 'adminStudentAttempts', 'adminDestroy',
 ];
 $reflection = new ReflectionClass(Controllers\ExamController::class);
 foreach (array_merge($teacherMethods, $studentMethods, $adminMethods) as $method) {

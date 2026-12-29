@@ -16,6 +16,7 @@ use Helpers\Pagination;
 use Helpers\Validator;
 use Models\Exam;
 use Models\Score;
+use PDOException;
 use Throwable;
 
 final class ExamController
@@ -162,6 +163,16 @@ final class ExamController
     public static function adminReactivate(Request $request, string $examId, string $attemptId): void
     {
         self::reactivate($request, $examId, $attemptId, null);
+    }
+
+    public static function teacherStudentAttempts(Request $request, string $examId, string $cId): void
+    {
+        self::showStudentAttempts($request, $examId, $cId, self::userId($request));
+    }
+
+    public static function adminStudentAttempts(Request $request, string $examId, string $cId): void
+    {
+        self::showStudentAttempts($request, $examId, $cId, null);
     }
 
     public static function teacherDestroy(Request $request, string $examId): void
@@ -420,6 +431,66 @@ final class ExamController
         Response::success(Exam::statusView($row), 'وضعیت شرکت‌کنندگان آزمون');
     }
 
+    private static function showStudentAttempts(
+        Request $request,
+        string $examIdArg,
+        string $cIdArg,
+        ?int $teacherId
+    ): void {
+        $id = Validator::id($examIdArg);
+        $cId = Validator::id($cIdArg);
+        $row = Exam::row($id) ?? throw new HttpException('آزمون یافت نشد', 404);
+
+        if ($teacherId !== null) {
+            self::assertOwned($row, $teacherId);
+        }
+
+        $includeExited = self::includeExited($request);
+        $student = Exam::enrollmentRow($cId);
+
+        if ($student === null || (int) $student['class_id'] !== (int) $row['class_id']) {
+            throw new HttpException('زبان‌آموز در این آزمون یافت نشد', 404);
+        }
+
+        Response::success([
+            'exam' => [
+                'exam_id' => $id,
+                'title' => $row['title'],
+                'course_title' => $row['course_title'],
+                'total_score' => Score::num($row['total_score']),
+                'status' => (string) $row['status'],
+            ],
+            'student' => [
+                'c_id' => (int) $student['c_id'],
+                'user_id' => (int) $student['user_id'],
+                'fullname' => $student['fullname'],
+                'national_code' => $student['national_code'],
+            ],
+            'attempts' => Exam::attemptHistory($id, $cId, $includeExited),
+        ], 'تاریخچه تلاش‌ها و پاسخ‌های زبان‌آموز');
+    }
+
+    private static function includeExited(Request $request): bool
+    {
+        $value = $request->query('include_exited');
+
+        if ($value === null || $value === '') {
+            return false;
+        }
+
+        if (in_array($value, ['1', 1, true], true)) {
+            return true;
+        }
+
+        if (in_array($value, ['0', 0, false], true)) {
+            return false;
+        }
+
+        throw new HttpException('اطلاعات ارسالی نامعتبر است', 422, [
+            'include_exited' => 'مقدار include_exited باید 0 یا 1 باشد',
+        ]);
+    }
+
     private static function reactivate(
         Request $request,
         string $examIdArg,
@@ -435,9 +506,7 @@ final class ExamController
             self::assertOwned($row, $teacherId);
         }
 
-        $extend = ExamInput::extendMinutes($request->body());
-
-        $result = self::transaction(function () use ($id, $attemptId, $teacherId, $extend): array {
+        $result = self::transaction(function () use ($id, $attemptId, $teacherId): array {
             $locked = Exam::lock($id) ?? throw new HttpException('آزمون یافت نشد', 404);
             self::assertLockedOwned($locked, $teacherId);
 
@@ -453,40 +522,35 @@ final class ExamController
                 throw new HttpException('تلاش یافت نشد', 404);
             }
 
-            if ((string) $attempt['status'] === 'in_progress') {
-                throw new HttpException('این تلاش در وضعیت در حال آزمون است', 409, [
-                    'status' => 'فقط تلاش‌های خارج‌شده یا تکمیل‌شده قابل فعال‌سازی مجدد هستند',
+            $status = (string) $attempt['status'];
+
+            if ((int) $attempt['is_latest'] !== 1 || !in_array($status, ['completed', 'exited'], true)) {
+                throw new HttpException('امکان فعال‌سازی مجدد این تلاش وجود ندارد', 409, [
+                    'status' => 'فقط آخرین تلاش با وضعیت «تکمیل شده» یا «خارج شده» قابل فعال‌سازی مجدد است',
                 ]);
             }
 
-            $newStartedAt = null;
-
-            if ($extend !== null) {
-                // The current remaining time is calculated inside reactivatedStart
-                // before started_at is shifted. The result is capped by exams.end_at.
-                $candidate = Exam::reactivatedStart(
-                    (string) $attempt['started_at'],
-                    (int) $locked['duration_minutes'],
-                    (string) $locked['end_at'],
-                    $extend,
-                    self::nowObject()
-                );
-
-                if ($candidate !== (string) $attempt['started_at']) {
-                    $newStartedAt = $candidate;
-                }
+            if ((int) $attempt['retake_allowed'] === 1) {
+                return [
+                    'attempt_id' => $attemptId,
+                    'attempt_no' => (int) $attempt['attempt_no'],
+                    'retake_allowed' => true,
+                    'reopened_at' => Score::iso($attempt['reopened_at']),
+                ];
             }
 
-            Exam::reactivateAttempt($attemptId, $newStartedAt);
+            $now = self::now();
+            Exam::allowRetake($attemptId, $now);
 
             return [
                 'attempt_id' => $attemptId,
-                'status' => 'in_progress',
-                'can_reactivate' => false,
+                'attempt_no' => (int) $attempt['attempt_no'],
+                'retake_allowed' => true,
+                'reopened_at' => Score::iso($now),
             ];
         });
 
-        Response::success($result, 'آزمون برای این زبان‌آموز با حفظ پاسخ‌های قبلی مجدداً فعال شد');
+        Response::success($result, 'آزمون مجدد با حفظ کامل نتیجه و پاسخ‌های تلاش قبلی فعال شد');
     }
 
     private static function destroyExam(string $examIdArg, ?int $teacherId): void
@@ -521,7 +585,8 @@ final class ExamController
         $studentId = self::userId($request);
         $id = Validator::id($examId);
 
-        $result = self::transaction(function () use ($id, $studentId): array {
+        try {
+            $result = self::transaction(function () use ($id, $studentId): array {
             $locked = Exam::lock($id) ?? throw new HttpException('آزمون یافت نشد', 404);
 
             $cId = Exam::findEnrollment((int) $locked['class_id'], $studentId);
@@ -550,15 +615,10 @@ final class ExamController
             $duration = (int) $locked['duration_minutes'];
             $attempt = Exam::attemptForUpdate($id, $cId);
 
-            if ($attempt !== null) {
-                $attemptStatus = (string) $attempt['status'];
-
-                if ($attemptStatus === 'completed' || $attemptStatus === 'exited') {
-                    throw new HttpException('امکان ورود مجدد به این آزمون وجود ندارد', 403, [
-                        'status' => 'وضعیت تلاش شما در این آزمون «خارج شده» یا «تکمیل شده» است',
-                    ]);
-                }
-
+            if ($attempt === null) {
+                $attemptId = Exam::createAttempt($id, $cId, $nowText, 1);
+                $startedAt = $nowText;
+            } elseif ((string) $attempt['status'] === 'in_progress') {
                 if (Exam::remainingSeconds((string) $attempt['started_at'], $endAt, $duration, $now) <= 0) {
                     Exam::completeAttempt((int) $attempt['attempt_id'], $nowText);
 
@@ -567,9 +627,15 @@ final class ExamController
 
                 $attemptId = (int) $attempt['attempt_id'];
                 $startedAt = (string) $attempt['started_at'];
-            } else {
-                $attemptId = Exam::createAttempt($id, $cId, $nowText);
+            } elseif ((int) $attempt['retake_allowed'] === 1) {
+                // Keep the previous attempt and its answers. Archive it and open a new version.
+                Exam::archiveAttempt((int) $attempt['attempt_id']);
+                $attemptId = Exam::createAttempt($id, $cId, $nowText, (int) $attempt['attempt_no'] + 1);
                 $startedAt = $nowText;
+            } else {
+                throw new HttpException('امکان ورود مجدد به این آزمون وجود ندارد', 403, [
+                    'status' => 'وضعیت تلاش شما در این آزمون «خارج شده» یا «تکمیل شده» است',
+                ]);
             }
 
             $remaining = Exam::remainingSeconds($startedAt, $endAt, $duration, $now);
@@ -589,15 +655,22 @@ final class ExamController
                     'questions' => Exam::studentQuestions($id, $selected),
                 ],
             ];
-        });
+            });
 
-        if (!empty($result['expired'])) {
-            throw new HttpException('زمان آزمون به پایان رسیده است', 403, [
-                'remaining_seconds' => 'زمان آزمون شما به پایان رسیده است',
-            ]);
+            if (!empty($result['expired'])) {
+                throw new HttpException('زمان آزمون به پایان رسیده است', 403, [
+                    'remaining_seconds' => 'زمان آزمون شما به پایان رسیده است',
+                ]);
+            }
+
+            Response::success($result['data'], 'جلسه آزمون با موفقیت باز شد');
+        } catch (PDOException $exception) {
+            if ((string) $exception->getCode() === '23000') {
+                throw new HttpException('درخواست شروع آزمون هم‌زمان است؛ لطفاً دوباره تلاش کنید', 409);
+            }
+
+            throw $exception;
         }
-
-        Response::success($result['data'], 'جلسه آزمون با موفقیت باز شد');
     }
 
     public static function studentAnswer(Request $request, string $examId): void
