@@ -9,3 +9,7 @@ public/uploads/*
 !public/uploads/.htaccess
 storage/assignments/*
 !storage/assignments/.gitkeep
+storage/backups/*
+!storage/backups/.gitkeep
+storage/support/*
+!storage/support/.gitkeep

@@ -25,6 +25,8 @@ use Controllers\OnlineClassController;
 use Controllers\ScoreController;
 use Controllers\ExamController;
 use Controllers\AssignmentController;
+use Controllers\BackupController;
+use Controllers\SupportTicketController;
 
 
 
@@ -205,3 +207,16 @@ Router::delete('/api/admin/assignments/{assignmentId}', [AssignmentController::c
 // Assignments (protected private file downloads for any authenticated role)
 Router::get('/api/files/submissions/{fileId}', [AssignmentController::class, 'downloadSubmissionFile'], [[AuthMiddleware::class, 'handle']]);
 Router::get('/api/files/attachments/{attachmentId}', [AssignmentController::class, 'downloadAttachment'], [[AuthMiddleware::class, 'handle']]);
+
+// Backup and restore (admin only)
+Router::get('/api/admin/backup/logs', [BackupController::class, 'logs'], $admin);
+Router::get('/api/admin/backup/logs/{backupCode}', [BackupController::class, 'show'], $admin);
+Router::post('/api/admin/backup/export', [BackupController::class, 'export'], $admin);
+Router::post('/api/admin/backup/restore/validate', [BackupController::class, 'validateRestore'], $admin);
+Router::post('/api/admin/backup/restore', [BackupController::class, 'restore'], $admin);
+
+// Support tickets (admin only)
+Router::post('/api/admin/support/tickets', [SupportTicketController::class, 'store'], $admin);
+Router::get('/api/admin/support/tickets', [SupportTicketController::class, 'index'], $admin);
+Router::get('/api/admin/support/tickets/{ticketCode}', [SupportTicketController::class, 'show'], $admin);
+Router::get('/api/admin/support/tickets/{ticketCode}/attachments/{attachmentId}', [SupportTicketController::class, 'attachment'], $admin);
